@@ -1,27 +1,39 @@
 # Human Age Estimation from DNA Methylation Profiles
 
-Bioinformatics term project proposal: **Human Age Estimation from DNA Methylation Profiles Using Feature Selection and Regression Models**.
+Bioinformatics term project: **Human Age Estimation from DNA Methylation Profiles Using Feature Selection and Regression Models**.
 
-## Current status
-
-Proposal and repository setup. Data acquisition, implementation, model training, and evaluation are planned work; no experimental results are claimed.
-
-The four submission fields, work allocation, and references are available in [the project proposal](docs/project-proposal.md).
+The initial Python workflow prepares a pilot table from GSE40279 and compares age estimation models. The first run used 656 samples and 50 CpG sites. The project scope and references are in [the project proposal](docs/project-proposal.md).
 
 ## Research objective
 
 Estimate chronological age from blood DNA methylation profiles and measure the trade-off between prediction error and the number of CpG sites used. Compare Elastic Net and Random Forest regression against a mean-age baseline.
 
-## Planned analysis
+## Run the pilot
 
-1. Obtain the processed methylation measurements and sample age metadata for GEO GSE40279.
-2. Match sample identifiers, check data quality, and create a reproducible 80/20 training/test split.
-3. Evaluate feature subsets of 10, 25, 50, 100, and 500 CpG sites using five-fold cross-validation within the training set. Feature counts are planned experimental settings, not reported findings.
-4. Fit missing-value handling, feature selection, and any scaling inside each training fold. Use the same validation splits for all model comparisons. Keep the test set outside feature-count and hyperparameter selection.
-5. Report held-out mean absolute error (MAE, years), root mean squared error (RMSE, years), and R-squared. Compare these results with the mean-age baseline and inspect errors across age ranges.
-6. Summarize prediction error versus feature count, selected-feature stability across folds, and study limitations.
+Run from the repository root with Python 3.12. The [data notes](data/README.md) include the pilot download command and the full source link.
 
-The training/validation distinction is important because the number of methylation features is much larger than the number of participants. The project evaluates chronological-age prediction within a blood dataset; its planned analysis does not establish clinical utility or performance in other tissues or populations.
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe prepare_gse40279.py data/raw/GSE40279_series_matrix.first256k.gz data/processed/gse40279_pilot_50.csv --probes 50
+.venv\Scripts\python.exe train.py data/processed/gse40279_pilot_50.csv --output outputs/gse40279_pilot_50_cv.csv
+```
+
+The preparer uses the first requested CpG rows in the source file. This fixed pilot subset is independent of age. It is a starting point for testing the analysis on real data.
+
+The trainer keeps 20% of the people for final testing. On the other 80%, it makes five training and validation splits and reports mean absolute error (MAE), the average size of an age prediction error in years. It fits missing-value replacement, CpG selection and any scaling inside each training fold. Elastic Net and Random Forest use the same splits as the mean-age baseline. CpG counts larger than the input table are skipped.
+
+The pilot metrics CSV contains one row per tested model configuration. After choosing the final analysis, run `train.py` with `--evaluate-test` and a new output path to report the final held-out MAE, RMSE and R-squared for the selected model and the baseline. A larger probe set, CpG selection stability and error by age range remain follow-up experiments.
+
+### First pilot result
+
+| Model | CpG sites used | Development CV MAE (years) |
+| --- | ---: | ---: |
+| Mean age | 0 | 11.55 |
+| Elastic Net | 50 | 9.18 |
+| Random Forest | 25 | 9.26 |
+
+Each row shows the lowest mean validation error for that model among the tested settings. This within-cohort pilot used 524 samples for cross-validation and kept 132 samples for final testing.
 
 ## Repository layout
 
@@ -30,6 +42,9 @@ The training/validation distinction is important because the number of methylati
 |-- .gitattributes
 |-- .gitignore
 |-- README.md
+|-- requirements.txt
+|-- prepare_gse40279.py
+|-- train.py
 |-- data/
 |   `-- README.md
 `-- docs/
@@ -39,10 +54,6 @@ The training/validation distinction is important because the number of methylati
 ## Data and generated files
 
 See [the data notes](data/README.md) for the verified dataset source and intended local storage. Dataset downloads, participant-level metadata, processed data, trained models, environments, caches, and generated experiment outputs are excluded by `.gitignore`. Small, deliberately prepared summary figures and tables may later be committed under `docs/`.
-
-## Planned tools
-
-Python, pandas, NumPy, scikit-learn, and Matplotlib. Dependencies will be pinned when the executable analysis is implemented and validated.
 
 ## References
 
