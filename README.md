@@ -2,38 +2,67 @@
 
 Bioinformatics term project: **Human Age Estimation from DNA Methylation Profiles Using Feature Selection and Regression Models**.
 
-The initial Python workflow prepares a pilot table from GSE40279 and compares age estimation models. The first run used 656 samples and 50 CpG sites. The project scope and references are in [the project proposal](docs/project-proposal.md).
+The Python workflow downloads and prepares the full public NCBI GEO GSE40279 cohort (656 whole-blood samples x 470,043 CpG sites), runs exploratory data analysis, compares leakage-free age estimation models across feature subset sizes, measures CpG selection stability across validation folds, and evaluates final models on an untouched 20% held-out test set. Project scope and references are in [the project proposal](docs/project-proposal.md).
 
 ## Research objective
 
-Estimate chronological age from blood DNA methylation profiles and measure the trade-off between prediction error and the number of CpG sites used. Compare Elastic Net and Random Forest regression against a mean-age baseline.
+Estimate chronological age from whole-blood DNA methylation profiles and measure the trade-off between prediction error and the number of CpG sites used. Compare Elastic Net and Random Forest regression against a mean-age baseline, assess CpG selection stability across CV folds, and analyze prediction residuals across age brackets.
 
-## Run the pilot
+## Quick start (full GSE40279 workflow)
 
-Run from the repository root with Python 3.12. The [data notes](data/README.md) include the pilot download command and the full source link.
+Run from the repository root with Python 3.12. See [the data notes](data/README.md) for checksums and pilot download options.
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe prepare_gse40279.py data/raw/GSE40279_series_matrix.first256k.gz data/processed/gse40279_pilot_50.csv --probes 50
-.venv\Scripts\python.exe train.py data/processed/gse40279_pilot_50.csv --output outputs/gse40279_pilot_50_cv.csv
+.venv\Scripts\python.exe download_gse40279.py --workers 8 --chunk-mb 16
+.venv\Scripts\python.exe run_full_pipeline.py --evaluate-test
 ```
 
-The preparer uses the first requested CpG rows in the source file. This fixed pilot subset is independent of age. It is a starting point for testing the analysis on real data.
+Individual steps can also be run directly:
 
-The trainer keeps 20% of the people for final testing. On the other 80%, it makes five training and validation splits and reports mean absolute error (MAE), the average size of an age prediction error in years. It fits missing-value replacement, CpG selection and any scaling inside each training fold. Elastic Net and Random Forest use the same splits as the mean-age baseline. CpG counts larger than the input table are skipped.
+```powershell
+.venv\Scripts\python.exe prepare_gse40279.py data/raw/GSE40279_series_matrix.txt.gz data/processed/gse40279_full.npz --all-probes
+.venv\Scripts\python.exe eda.py data/processed/gse40279_full.npz --output-dir outputs/full_gse40279/eda
+.venv\Scripts\python.exe train.py data/processed/gse40279_full.npz --output outputs/full_gse40279/gse40279_full_test.csv --evaluate-test
+.venv\Scripts\python.exe plot_results.py --metrics outputs/full_gse40279/gse40279_full_test.csv --eda-dir outputs/full_gse40279/eda --figures-dir outputs/full_gse40279/figures
+```
 
-The pilot metrics CSV contains one row per tested model configuration. After choosing the final analysis, run `train.py` with `--evaluate-test` and a new output path to report the final held-out MAE, RMSE and R-squared for the selected model and the baseline. A larger probe set, CpG selection stability and error by age range remain follow-up experiments.
+## Methodology and leakage prevention
 
-### First pilot result
+- **Split:** 80% development (`n=524`) and 20% untouched held-out test (`n=132`), stratified by age quantiles (`SEED=42`).
+- **Cross-validation:** 5-fold age-stratified CV on the development set.
+- **In-fold preprocessing:** Median imputation, univariate `f_regression` CpG ranking, and `StandardScaler` (for Elastic Net) are fitted strictly inside each training fold.
+- **Models and grids:**
+  - `Mean age`: `DummyRegressor(strategy="mean")`
+  - `Elastic Net`: `alpha in {0.01, 0.1, 1.0}`, `l1_ratio in {0.1, 0.5, 0.9}`
+  - `Random Forest`: `n_estimators=200`, `max_features="sqrt"`, `min_samples_leaf=3`
+  - CpG subset sizes: `10, 25, 50, 100, 250, 500, 1000`
+- **Stability and residual analysis:** Pairwise Jaccard similarity and per-CpG selection frequency are measured across the 5 CV folds. When `--evaluate-test` is passed, the baseline and best configuration of each model family are evaluated once on the held-out test set, exporting per-sample predictions, age-group residual breakdowns, and final selected CpGs.
 
-| Model | CpG sites used | Development CV MAE (years) |
-| --- | ---: | ---: |
-| Mean age | 0 | 11.55 |
-| Elastic Net | 50 | 9.18 |
-| Random Forest | 25 | 9.26 |
+## Full GSE40279 results (470,043 candidate CpGs)
 
-Each row shows the lowest mean validation error for that model among the tested settings. This within-cohort pilot used 524 samples for cross-validation and kept 132 samples for final testing.
+| Model | Best CpG count | Best params | Dev 5-fold CV MAE (years) | Held-out Test MAE (years) | Held-out RMSE (years) | Held-out R² |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Mean age | 0 | - | 11.89 ± 0.39 | 11.99 | 14.98 | -0.000 |
+| Random Forest | 50 | 200 trees | 4.43 ± 0.12 | 4.32 | 5.32 | 0.874 |
+| **Elastic Net** | **1000** | `alpha=1.0, l1_ratio=0.1` | **3.61 ± 0.11** | **3.26** | **4.13** | **0.924** |
+
+- **Top age-correlated CpG (development set):** `cg16867657` (ELOVL2, Pearson `r = 0.855`), with 358 CpGs having `|r| >= 0.5`.
+- **CpG selection stability (5-fold CV):** Mean pairwise Jaccard similarity ranges from `0.65` (`k=50`) to `0.77` (`k=10`) and `0.74` (`k=1000`, with 731/1000 core CpGs selected in all 5 folds).
+- **Summary tables:** [CV and held-out test metrics](docs/tables/gse40279_cv_and_test_metrics.csv), [CpG selection stability](docs/tables/gse40279_cpg_stability.csv), and [age-group residual breakdown](docs/tables/gse40279_age_group_residuals.csv).
+
+### Key figures
+
+![Development 5-Fold CV Error vs. Number of Selected CpG Sites](docs/figures/02_mae_vs_cpg_count.png)
+
+![Held-Out Test Set: Predicted vs. Chronological Age](docs/figures/04_predicted_vs_actual_age.png)
+
+![CpG Feature Selection Stability Across 5-Fold Cross-Validation](docs/figures/03_cpg_selection_stability.png)
+
+![Residual Analysis Across Age Brackets](docs/figures/05_residuals_by_age_group.png)
+
+![Chronological Age Distribution](docs/figures/01_age_distribution.png)
 
 ## Repository layout
 
@@ -43,17 +72,33 @@ Each row shows the lowest mean validation error for that model among the tested 
 |-- .gitignore
 |-- README.md
 |-- requirements.txt
+|-- download_gse40279.py
+|-- dataset_io.py
 |-- prepare_gse40279.py
+|-- eda.py
 |-- train.py
+|-- plot_results.py
+|-- run_full_pipeline.py
+|-- tests/
+|   `-- test_pipeline.py
 |-- data/
 |   `-- README.md
 `-- docs/
-    `-- project-proposal.md
+    |-- project-proposal.md
+    |-- figures/
+    `-- tables/
+```
+
+## Verification tests
+
+```powershell
+.venv\Scripts\python.exe -m pip install pytest
+.venv\Scripts\python.exe -m pytest -v tests/test_pipeline.py
 ```
 
 ## Data and generated files
 
-See [the data notes](data/README.md) for the verified dataset source and intended local storage. Dataset downloads, participant-level metadata, processed data, trained models, environments, caches, and generated experiment outputs are excluded by `.gitignore`. Small, deliberately prepared summary figures and tables may later be committed under `docs/`.
+See [the data notes](data/README.md) for the verified dataset source and local storage layout. Dataset downloads, participant-level metadata, processed data, trained models, environments, caches, and generated experiment outputs are excluded by `.gitignore`.
 
 ## References
 
