@@ -1,0 +1,18 @@
+subset,subset_size,hannum_cg_overlap,pct_of_hannum_cg,pct_of_subset
+CV top-10 (core 5/5 folds),7,6,8.70,85.71
+CV top-10 (any fold union),12,9,13.04,75.00
+CV top-25 (core 5/5 folds),19,14,20.29,73.68
+CV top-25 (any fold union),37,19,27.54,51.35
+CV top-50 (core 5/5 folds),26,19,27.54,73.08
+CV top-50 (any fold union),71,28,40.58,39.44
+CV top-100 (core 5/5 folds),63,27,39.13,42.86
+CV top-100 (any fold union),148,40,57.97,27.03
+CV top-250 (core 5/5 folds),170,43,62.32,25.29
+CV top-250 (any fold union),364,57,82.61,15.66
+CV top-500 (core 5/5 folds),345,56,81.16,16.23
+CV top-500 (any fold union),684,61,88.41,8.92
+CV top-1000 (core 5/5 folds),731,63,91.30,8.62
+CV top-1000 (any fold union),1369,66,95.65,4.82
+Final Elastic Net (all selected k=1000),1000,64,92.75,6.40
+Final Elastic Net (non-zero weights),472,61,88.41,12.92
+Final Random Forest (all selected k=50),50,24,34.78,48.00

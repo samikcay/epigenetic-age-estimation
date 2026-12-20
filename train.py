@@ -143,7 +143,8 @@ def make_estimator(config: dict):
                     ElasticNet(
                         alpha=config["alpha"],
                         l1_ratio=config["l1_ratio"],
-                        max_iter=10_000,
+                        max_iter=50_000,
+                        tol=1e-3,
                         random_state=SEED,
                     ),
                 ),

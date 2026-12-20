@@ -26,6 +26,8 @@ Individual steps can also be run directly:
 .venv\Scripts\python.exe eda.py data/processed/gse40279_full.npz --output-dir outputs/full_gse40279/eda
 .venv\Scripts\python.exe train.py data/processed/gse40279_full.npz --output outputs/full_gse40279/gse40279_full_test.csv --evaluate-test
 .venv\Scripts\python.exe plot_results.py --metrics outputs/full_gse40279/gse40279_full_test.csv --eda-dir outputs/full_gse40279/eda --figures-dir outputs/full_gse40279/figures
+.venv\Scripts\python.exe download_gse40279.py --annotations
+.venv\Scripts\python.exe annotate_cpgs.py --docs-tables-dir docs/tables
 ```
 
 ## Methodology and leakage prevention
@@ -46,11 +48,12 @@ Individual steps can also be run directly:
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Mean age | 0 | - | 11.89 ± 0.39 | 11.99 | 14.98 | -0.000 |
 | Random Forest | 50 | 200 trees | 4.43 ± 0.12 | 4.32 | 5.32 | 0.874 |
-| **Elastic Net** | **1000** | `alpha=1.0, l1_ratio=0.1` | **3.61 ± 0.11** | **3.26** | **4.13** | **0.924** |
+| **Elastic Net** | **1000** | `alpha=1.0, l1_ratio=0.1` | **3.61 ± 0.12** | **3.27** | **4.13** | **0.924** |
 
-- **Top age-correlated CpG (development set):** `cg16867657` (ELOVL2, Pearson `r = 0.855`), with 358 CpGs having `|r| >= 0.5`.
+- **Top age-correlated CpG (development set):** `cg16867657` (`ELOVL2`, Chr 6 `TSS1500`, Pearson `r = 0.855`), followed by `FHL2`, `TRIM59`, and `CCDC102B` (`358` CpGs with `|r| >= 0.5`).
+- **Hannum (2013) biological overlap:** The final Elastic Net candidate set (`k=1000`) recovers `64/69` (`92.75%`) of the CpG markers from Hannum et al. (2013), and retains `61/69` (`88.41%`) with non-zero regression weights (out of 472 active CpGs).
 - **CpG selection stability (5-fold CV):** Mean pairwise Jaccard similarity ranges from `0.65` (`k=50`) to `0.77` (`k=10`) and `0.74` (`k=1000`, with 731/1000 core CpGs selected in all 5 folds).
-- **Summary tables:** [CV and held-out test metrics](docs/tables/gse40279_cv_and_test_metrics.csv), [CpG selection stability](docs/tables/gse40279_cpg_stability.csv), and [age-group residual breakdown](docs/tables/gse40279_age_group_residuals.csv).
+- **Summary tables & overview:** [CV and held-out test metrics](docs/tables/gse40279_cv_and_test_metrics.csv), [CpG selection stability](docs/tables/gse40279_cpg_stability.csv), [age-group residual breakdown](docs/tables/gse40279_age_group_residuals.csv), [top annotated CpGs](docs/tables/gse40279_top_annotated_cpgs.csv), [Hannum 2013 overlap](docs/tables/gse40279_hannum_overlap.csv), and [Turkish project overview (team split)](docs/project-overview-tr.md).
 
 ### Key figures
 
@@ -77,6 +80,7 @@ Individual steps can also be run directly:
 |-- prepare_gse40279.py
 |-- eda.py
 |-- train.py
+|-- annotate_cpgs.py
 |-- plot_results.py
 |-- run_full_pipeline.py
 |-- tests/
@@ -85,6 +89,7 @@ Individual steps can also be run directly:
 |   `-- README.md
 `-- docs/
     |-- project-proposal.md
+    |-- project-overview-tr.md
     |-- figures/
     `-- tables/
 ```

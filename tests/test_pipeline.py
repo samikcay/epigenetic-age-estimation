@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+import gzip
 
 import numpy as np
 import pandas as pd
 import pytest
 from sklearn.feature_selection import f_regression
 
+from annotate_cpgs import load_illumina_450k_annotations
 from dataset_io import load_dataset, save_dataset, validate_dataset
 from eda import run_eda
 from plot_results import generate_all_plots
@@ -113,3 +115,25 @@ def test_end_to_end_eda_train_and_plot(tmp_path: Path):
     assert len(saved) == 5
     for fig_path in saved:
         assert fig_path.exists() and fig_path.stat().st_size > 1000
+
+
+def test_illumina_manifest_annotation_parser(tmp_path: Path):
+    manifest_gz = tmp_path / "mini_450k.csv.gz"
+    content = (
+        "Illumina, Inc.\n"
+        "[Assay]\n"
+        "IlmnID,CHR,MAPINFO,UCSC_RefGene_Name,UCSC_RefGene_Group,Relation_to_UCSC_CpG_Island\n"
+        "cg16867657,6,11044877,ELOVL2;ELOVL2,TSS1500;TSS1500,Island\n"
+        "cg10501210,1,207997020,,,\n"
+        "[Controls]\n"
+        "ctrl,1,1,X,Y,Z\n"
+    )
+    with gzip.open(manifest_gz, "wt", encoding="utf-8") as fh:
+        fh.write(content)
+
+    parsed = load_illumina_450k_annotations(manifest_gz, {"cg16867657", "cg10501210"})
+    assert parsed["cg16867657"]["gene_symbol"] == "ELOVL2"
+    assert parsed["cg16867657"]["genomic_region"] == "TSS1500"
+    assert parsed["cg16867657"]["cpg_island_relation"] == "Island"
+    assert parsed["cg10501210"]["gene_symbol"] == "Intergenic"
+    assert parsed["cg10501210"]["cpg_island_relation"] == "OpenSea"

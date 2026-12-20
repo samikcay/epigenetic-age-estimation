@@ -41,4 +41,13 @@ Use the [official GEO series matrix](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE
 
 - Verified pilot prefix SHA-256: `25d4c5828254d51649a8dc5acafe20bf43890c91b5dbd5a88fb40738ea515f58`
 
+### Platform annotation & Hannum (2013) reference
+
+```powershell
+.venv\Scripts\python.exe download_gse40279.py --annotations
+```
+
+- Illumina HumanMethylation450 v1.1 manifest (`GPL13534_HumanMethylation450_15017482_v.1.1.csv.gz`, `63,979,757` bytes) SHA-256: `df3d5009d9b5b878507ba330bbcd7d2012455f6d0aa92c2df897f53a28452c33`
+- Hannum et al. (2013) 71-marker epigenetic clock reference (`hannum_2013_71_cpgs.csv`, 69 `cg` probes + 2 non-CpG `ch` probes).
+
 The parser matches ages to beta-value columns using GEO sample accessions (`sample_id`), sorts samples deterministically by accession, and checks that all beta values fall within `[0, 1]`.

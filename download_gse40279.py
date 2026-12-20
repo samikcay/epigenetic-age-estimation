@@ -14,6 +14,13 @@ GSE40279_URL = (
     "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE40nnn/GSE40279/matrix/"
     "GSE40279_series_matrix.txt.gz"
 )
+GPL13534_MANIFEST_URL = (
+    "https://ftp.ncbi.nlm.nih.gov/geo/platforms/GPL13nnn/GPL13534/suppl/"
+    "GPL13534_HumanMethylation450_15017482_v.1.1.csv.gz"
+)
+HANNUM_71_URL = (
+    "https://raw.githubusercontent.com/bio-learn/biolearn/master/biolearn/data/Hannum.csv"
+)
 PILOT_BYTES = 262_144
 PILOT_SHA256 = "25d4c5828254d51649a8dc5acafe20bf43890c91b5dbd5a88fb40738ea515f58"
 USER_AGENT = "epigenetic-age-estimation/1.0 (+https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE40279)"
@@ -120,7 +127,7 @@ def download_full(
 
     started = time.perf_counter()
     print(
-        f"Downloading GSE40279 full matrix ({total_bytes / (1024 * 1024):.1f} MB) "
+        f"Downloading {destination.name} ({total_bytes / (1024 * 1024):.1f} MB) "
         f"with {workers} parallel streams...",
         flush=True,
     )
@@ -204,6 +211,11 @@ def main() -> None:
         help="Download only the 256 KiB prefix for the 50-probe pilot",
     )
     parser.add_argument(
+        "--annotations",
+        action="store_true",
+        help="Also download GPL13534 Illumina 450K manifest (~61 MB) and Hannum (2013) 71-CpG list",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -212,6 +224,21 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=6, help="Parallel HTTP range connections (default: 6)")
     parser.add_argument("--chunk-mb", type=int, default=32, help="Chunk size in MiB per range request (default: 32)")
     args = parser.parse_args()
+
+    if args.annotations:
+        download_full(
+            Path("data/raw/GPL13534_HumanMethylation450_15017482_v.1.1.csv.gz"),
+            url=GPL13534_MANIFEST_URL,
+            workers=args.workers,
+            chunk_mb=min(args.chunk_mb, 8),
+        )
+        hannum_dest = Path("data/raw/hannum_2013_71_cpgs.csv")
+        hannum_dest.parent.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(HANNUM_71_URL, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            hannum_dest.write_bytes(resp.read())
+        print(f"Downloaded Hannum 71-CpG reference to {hannum_dest} ({hannum_dest.stat().st_size:,} bytes)")
+        return
 
     if args.pilot:
         dest = args.output or Path("data/raw/GSE40279_series_matrix.first256k.gz")
