@@ -1,0 +1,24 @@
+subset,subset_size,hannum_cg_overlap,pct_of_hannum_cg,pct_of_subset
+CV top-10 (core 5/5 folds),7,6,8.70,85.71
+CV top-10 (any fold union),12,9,13.04,75.00
+CV top-25 (core 5/5 folds),19,14,20.29,73.68
+CV top-25 (any fold union),37,19,27.54,51.35
+CV top-50 (core 5/5 folds),26,19,27.54,73.08
+CV top-50 (any fold union),71,28,40.58,39.44
+CV top-100 (core 5/5 folds),63,27,39.13,42.86
+CV top-100 (any fold union),148,40,57.97,27.03
+CV top-250 (core 5/5 folds),170,43,62.32,25.29
+CV top-250 (any fold union),364,57,82.61,15.66
+CV top-500 (core 5/5 folds),345,56,81.16,16.23
+CV top-500 (any fold union),684,61,88.41,8.92
+CV top-1000 (core 5/5 folds),731,63,91.30,8.62
+CV top-1000 (any fold union),1369,66,95.65,4.82
+CV top-2000 (core 5/5 folds),1452,65,94.20,4.48
+CV top-2000 (any fold union),2720,68,98.55,2.50
+CV top-5000 (core 5/5 folds),3363,68,98.55,2.02
+CV top-5000 (any fold union),7155,68,98.55,0.95
+Final Gradient Boosting (all selected k=500),500,60,86.96,12.00
+Final Gradient Boosting (non-zero weights),409,56,81.16,13.69
+Final Elastic Net (all selected k=5000),5000,68,98.55,1.36
+Final Elastic Net (non-zero weights),2506,65,94.20,2.59
+Final Random Forest (all selected k=50),50,24,34.78,48.00

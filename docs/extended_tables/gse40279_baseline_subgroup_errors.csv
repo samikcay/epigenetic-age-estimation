@@ -1,0 +1,25 @@
+prediction_set,model,variable,level,n_samples,mean_age_years,mae_years,mean_bias_years,mean_age_acceleration_years,age_acceleration_ci_low,age_acceleration_ci_high,mann_whitney_p_value
+test,Elastic Net,sex,F,66,65.2879,3.2653,-0.2284,-0.1427,-1.0167,0.7540,0.6507
+test,Elastic Net,sex,M,66,63.3030,3.2662,0.3064,0.1427,-0.7496,1.1472,0.6507
+test,Elastic Net,ethnicity,Caucasian - European,91,68.7473,3.4219,-0.2517,0.2688,-0.5220,1.0083,0.3254
+test,Elastic Net,ethnicity,Hispanic - Mexican,41,54.4146,2.9192,0.6841,-0.5965,-1.6003,0.4147,0.3254
+test,Random Forest,sex,F,66,65.2879,4.1033,-0.4121,0.0477,-0.9417,1.0102,0.7346
+test,Random Forest,sex,M,66,63.3030,4.5315,-0.0500,-0.0477,-1.0325,0.9243,0.7346
+test,Random Forest,ethnicity,Caucasian - European,91,68.7473,4.6832,-0.7944,0.4625,-0.3912,1.3538,0.0688
+test,Random Forest,ethnicity,Hispanic - Mexican,41,54.4146,3.5056,1.0194,-1.0266,-2.1730,0.1289,0.0688
+cv_oof,Elastic Net,sex,F,272,64.3787,3.5153,-0.4399,-0.3955,-0.8960,0.1103,0.0334
+cv_oof,Elastic Net,sex,M,252,63.5278,3.7186,0.4994,0.4269,-0.2260,1.0343,0.0334
+cv_oof,Elastic Net,ethnicity,Caucasian - European,335,69.2358,3.7514,-0.2186,0.4929,-0.0113,1.0036,0.0005
+cv_oof,Elastic Net,ethnicity,Hispanic - Mexican,189,54.6349,3.3678,0.4202,-0.8736,-1.4645,-0.2516,0.0005
+cv_oof,Random Forest,sex,F,272,64.3787,4.3447,-0.2394,-0.0113,-0.5453,0.5269,0.7805
+cv_oof,Random Forest,sex,M,252,63.5278,4.5274,-0.0191,0.0122,-0.5856,0.6003,0.7805
+cv_oof,Random Forest,ethnicity,Caucasian - European,335,69.2358,4.6957,-0.7196,0.6329,0.1353,1.1446,0.0000
+cv_oof,Random Forest,ethnicity,Hispanic - Mexican,189,54.6349,3.9661,0.9054,-1.1219,-1.7631,-0.4905,0.0000
+combined,Elastic Net,sex,F,338,64.5562,3.4665,-0.3986,-0.3456,-0.7823,0.0848,0.0336
+combined,Elastic Net,sex,M,318,63.4811,3.6247,0.4593,0.3673,-0.1437,0.8976,0.0336
+combined,Elastic Net,ethnicity,Caucasian - European,426,69.1315,3.6810,-0.2257,0.4445,0.0286,0.8703,0.0003
+combined,Elastic Net,ethnicity,Hispanic - Mexican,230,54.5957,3.2878,0.4673,-0.8233,-1.3568,-0.2798,0.0003
+combined,Random Forest,sex,F,338,64.5562,4.2976,-0.2731,0.0005,-0.4602,0.4754,0.9171
+combined,Random Forest,sex,M,318,63.4811,4.5283,-0.0255,-0.0005,-0.4864,0.5054,0.9171
+combined,Random Forest,ethnicity,Caucasian - European,426,69.1315,4.6931,-0.7356,0.5962,0.1713,1.0264,0.0000
+combined,Random Forest,ethnicity,Hispanic - Mexican,230,54.5957,3.8840,0.9257,-1.1042,-1.6370,-0.5536,0.0000

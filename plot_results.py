@@ -16,10 +16,19 @@ from dataset_io import AGE_GROUP_LABELS
 PALETTE = {
     "Elastic Net": "#1f77b4",
     "Random Forest": "#2ca02c",
+    "SVR": "#9467bd",
+    "Gradient Boosting": "#d62728",
     "Mean age": "#7f7f7f",
     "dev": "#2b6cb0",
     "test": "#dd6b20",
 }
+MODEL_ORDER = ("Elastic Net", "Random Forest", "SVR", "Gradient Boosting")
+MODEL_MARKERS = {"Elastic Net": "o", "Random Forest": "s", "SVR": "^", "Gradient Boosting": "D"}
+
+
+def _models_present(names) -> list[str]:
+    present = set(names)
+    return [m for m in MODEL_ORDER if m in present]
 
 
 def _style_axes(ax: plt.Axes) -> None:
@@ -55,7 +64,8 @@ def plot_mae_vs_cpg_count(metrics_csv: Path, out_path: Path) -> None:
     baseline_row = df.loc[df["model"] == "Mean age"].iloc[0]
 
     fig, ax = plt.subplots(figsize=(8.2, 5.0), dpi=300)
-    for model_name, marker in (("Elastic Net", "o"), ("Random Forest", "s")):
+    for model_name in _models_present(df["model"]):
+        marker = MODEL_MARKERS[model_name]
         sub = df.loc[df["model"] == model_name]
         if sub.empty:
             continue
@@ -130,10 +140,14 @@ def plot_selection_stability(stability_csv: Path, out_path: Path) -> None:
 def plot_predicted_vs_actual(predictions_csv: Path, metrics_csv: Path, out_path: Path) -> None:
     preds = pd.read_csv(predictions_csv)
     metrics = pd.read_csv(metrics_csv)
-    models = [m for m in ("Elastic Net", "Random Forest") if m in preds["model"].unique()]
+    models = _models_present(preds["model"].unique())
 
-    fig, axes = plt.subplots(1, len(models), figsize=(5.8 * len(models), 5.2), dpi=300, squeeze=False)
-    for ax, model_name in zip(axes[0], models):
+    n_cols = min(len(models), 2)
+    n_rows = int(np.ceil(len(models) / n_cols))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(5.8 * n_cols, 5.2 * n_rows), dpi=300, squeeze=False)
+    for ax in axes.ravel()[len(models):]:
+        ax.set_visible(False)
+    for ax, model_name in zip(axes.ravel(), models):
         sub = preds.loc[preds["model"] == model_name]
         k = int(sub["cpg_count"].iloc[0])
         m_row = metrics.loc[(metrics["model"] == model_name) & metrics["test_mae_years"].notna()].iloc[0]
@@ -180,7 +194,7 @@ def plot_predicted_vs_actual(predictions_csv: Path, metrics_csv: Path, out_path:
 def plot_residuals_by_age_group(predictions_csv: Path, age_residuals_csv: Path, out_path: Path) -> None:
     preds = pd.read_csv(predictions_csv)
     age_res = pd.read_csv(age_residuals_csv)
-    models = [m for m in ("Elastic Net", "Random Forest") if m in preds["model"].unique()]
+    models = _models_present(preds["model"].unique())
     if not models:
         return
 
@@ -207,9 +221,9 @@ def plot_residuals_by_age_group(predictions_csv: Path, age_residuals_csv: Path, 
     ax1.set_ylabel("Residual: Predicted - Actual (years)")
     _style_axes(ax1)
 
-    # Side-by-side MAE by age group for Elastic Net vs Random Forest.
+    # Side-by-side MAE by age group for every evaluated model family.
     x = np.arange(len(groups_present))
-    width = 0.36 if len(models) > 1 else 0.5
+    width = 0.8 / len(models)
     for i, model_name in enumerate(models):
         sub = age_res.loc[age_res["model"] == model_name].set_index("age_group")
         maes = [float(sub.loc[g, "mae_years"]) if g in sub.index else np.nan for g in groups_present]

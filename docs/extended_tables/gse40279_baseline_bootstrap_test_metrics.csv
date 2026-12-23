@@ -1,0 +1,4 @@
+model,cpg_count,n_samples,mae_years,mae_ci_low,mae_ci_high,rmse_years,rmse_ci_low,rmse_ci_high,r2,r2_ci_low,r2_ci_high
+Mean age,0,132,11.9947,10.5476,13.6516,14.9751,13.1767,16.9105,-0.0005,-0.0398,-0.0000
+Elastic Net,1000,132,3.2658,2.8336,3.7129,4.1335,3.5964,4.6793,0.9238,0.8904,0.9449
+Random Forest,50,132,4.3174,3.8123,4.8580,5.3154,4.6791,5.9609,0.8740,0.8280,0.9040

@@ -8,7 +8,15 @@ from pathlib import Path
 from eda import run_eda
 from plot_results import generate_all_plots
 from prepare_gse40279 import prepare
-from train import DEFAULT_FEATURE_COUNTS, run as run_training
+from train import (
+    DEFAULT_FEATURE_COUNTS,
+    ELASTIC_NET_ALPHAS,
+    ELASTIC_NET_L1_RATIOS,
+    EXTENDED_ELASTIC_NET_ALPHAS,
+    EXTENDED_ELASTIC_NET_L1_RATIOS,
+    EXTENDED_FEATURE_COUNTS,
+    run as run_training,
+)
 
 
 def main() -> None:
@@ -48,6 +56,11 @@ def main() -> None:
         help="Run final held-out test set evaluation after CV model selection",
     )
     parser.add_argument("--jobs", type=int, default=-1, help="Parallel threads for Random Forest")
+    parser.add_argument(
+        "--extended",
+        action="store_true",
+        help="Extended search (CpG counts up to 5000, wider Elastic Net grid, SVR + Gradient Boosting)",
+    )
     args = parser.parse_args()
 
     if args.force_prepare or not args.processed.exists():
@@ -68,7 +81,10 @@ def main() -> None:
         metrics_path,
         jobs=args.jobs,
         evaluate_test=args.evaluate_test,
-        feature_counts=DEFAULT_FEATURE_COUNTS,
+        feature_counts=EXTENDED_FEATURE_COUNTS if args.extended else DEFAULT_FEATURE_COUNTS,
+        en_alphas=EXTENDED_ELASTIC_NET_ALPHAS if args.extended else ELASTIC_NET_ALPHAS,
+        en_l1_ratios=EXTENDED_ELASTIC_NET_L1_RATIOS if args.extended else ELASTIC_NET_L1_RATIOS,
+        extra_models=args.extended,
     )
 
     figures_dir = args.output_dir / "figures"

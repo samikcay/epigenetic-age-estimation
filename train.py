@@ -11,11 +11,12 @@ import time
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyRegressor
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import ElasticNet
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
 
 from dataset_io import (
     assign_age_groups,
@@ -28,6 +29,14 @@ SEED = 42
 DEFAULT_FEATURE_COUNTS = (10, 25, 50, 100, 250, 500, 1000)
 ELASTIC_NET_ALPHAS = (0.01, 0.1, 1.0)
 ELASTIC_NET_L1_RATIOS = (0.1, 0.5, 0.9)
+
+# Extended search (--extended): widens the grid beyond the original edges where the
+# original winner sat (k=1000, alpha=1.0, l1_ratio=0.1) and adds two extra model families.
+EXTENDED_FEATURE_COUNTS = (10, 25, 50, 100, 250, 500, 1000, 2000, 5000)
+EXTENDED_ELASTIC_NET_ALPHAS = (0.01, 0.1, 0.3, 1.0, 3.0, 10.0)
+EXTENDED_ELASTIC_NET_L1_RATIOS = (0.05, 0.1, 0.5, 0.9)
+SVR_C_VALUES = (10.0, 100.0)
+EXTRA_MODEL_FAMILIES = ("SVR", "Gradient Boosting")
 CHUNK_SIZE = 50_000
 
 
@@ -100,14 +109,33 @@ def rank_top_probes(f_scores: np.ndarray, max_k: int) -> np.ndarray:
     return top_unsorted[order]
 
 
-def build_model_configs(counts: list[int], *, rf_trees: int, jobs: int) -> list[dict]:
-    """Define baseline, Elastic Net, and Random Forest model configurations."""
+def build_model_configs(
+    counts: list[int],
+    *,
+    rf_trees: int,
+    jobs: int,
+    en_alphas: tuple[float, ...] = ELASTIC_NET_ALPHAS,
+    en_l1_ratios: tuple[float, ...] = ELASTIC_NET_L1_RATIOS,
+    extra_models: bool = False,
+) -> list[dict]:
+    """Define baseline, Elastic Net, Random Forest (and optional SVR / Gradient Boosting) configurations."""
     configs: list[dict] = [
         {"model": "Mean age", "cpg_count": 0, "alpha": None, "l1_ratio": None},
     ]
     for k in counts:
-        for alpha in ELASTIC_NET_ALPHAS:
-            for l1_ratio in ELASTIC_NET_L1_RATIOS:
+        if extra_models:
+            for c_value in SVR_C_VALUES:
+                configs.append(
+                    {"model": "SVR", "cpg_count": k, "alpha": None, "l1_ratio": None, "C": c_value}
+                )
+            configs.append(
+                {"model": "Gradient Boosting", "cpg_count": k, "alpha": None, "l1_ratio": None}
+            )
+        for alpha in en_alphas:
+            # Skip ultra-weak alpha < 0.1 when k > 1000 (p >> n causes ill-conditioned non-convergence).
+            if k > 1000 and alpha < 0.1:
+                continue
+            for l1_ratio in en_l1_ratios:
                 configs.append(
                     {
                         "model": "Elastic Net",
@@ -157,6 +185,23 @@ def make_estimator(config: dict):
             min_samples_leaf=3,
             random_state=SEED,
             n_jobs=config.get("jobs", 1),
+        )
+    if model_name == "SVR":
+        return Pipeline(
+            [
+                ("scale", StandardScaler()),
+                ("model", SVR(kernel="rbf", C=config.get("C", 100.0), epsilon=1.0, gamma="scale")),
+            ]
+        )
+    if model_name == "Gradient Boosting":
+        return GradientBoostingRegressor(
+            n_estimators=200,
+            learning_rate=0.05,
+            max_depth=3,
+            min_samples_leaf=5,
+            max_features="sqrt",
+            subsample=0.8,
+            random_state=SEED,
         )
     raise ValueError(f"Unknown model type: {model_name}")
 
@@ -249,6 +294,9 @@ def run(
     n_splits: int = 5,
     rf_trees: int = 200,
     stratify: bool = True,
+    en_alphas: tuple[float, ...] = ELASTIC_NET_ALPHAS,
+    en_l1_ratios: tuple[float, ...] = ELASTIC_NET_L1_RATIOS,
+    extra_models: bool = False,
 ) -> None:
     started = time.perf_counter()
     dataset = load_dataset(input_path)
@@ -260,15 +308,26 @@ def run(
     x_test = dataset.beta[test_idx]
     y_test = dataset.age_years[test_idx]
     test_sample_ids = dataset.sample_ids[test_idx]
+    dev_sample_ids = dataset.sample_ids[dev_idx]
 
     counts = sorted({k for k in feature_counts if 1 <= k <= dataset.n_probes}) or [dataset.n_probes]
     max_k = max(counts)
     splits = make_cv_splits(y_dev, n_splits=n_splits, seed=SEED, stratify=stratify)
-    configs = build_model_configs(counts, rf_trees=rf_trees, jobs=jobs)
+    configs = build_model_configs(
+        counts,
+        rf_trees=rf_trees,
+        jobs=jobs,
+        en_alphas=en_alphas,
+        en_l1_ratios=en_l1_ratios,
+        extra_models=extra_models,
+    )
 
     fold_mae: dict[int, list[float]] = defaultdict(list)
     fold_rmse: dict[int, list[float]] = defaultdict(list)
     fold_r2: dict[int, list[float]] = defaultdict(list)
+    # Out-of-fold predictions for every configuration (each dev sample predicted by a model that never saw it).
+    oof_preds = np.full((len(configs), len(y_dev)), np.nan, dtype=np.float64)
+    oof_fold = np.zeros(len(y_dev), dtype=np.int64)
     fold_selected_probes: dict[int, list[set[str]]] = {k: [] for k in counts}
     fold_f_scores_by_k: dict[int, dict[str, list[float]]] = {k: defaultdict(list) for k in counts}
 
@@ -276,10 +335,15 @@ def run(
         f"Loaded {dataset.n_samples} samples x {dataset.n_probes:,} CpGs "
         f"(dev={len(y_dev)}, held-out test={len(y_test)})."
     )
-    print(f"Testing CpG counts: {counts} across {n_splits} CV folds...", flush=True)
+    print(
+        f"Testing CpG counts: {counts} across {n_splits} CV folds "
+        f"({len(configs)} configurations per fold)...",
+        flush=True,
+    )
 
     for fold_num, (tr_idx, va_idx) in enumerate(splits, start=1):
         fold_t0 = time.perf_counter()
+        oof_fold[va_idx] = fold_num
         x_tr_fold = x_dev[tr_idx]
         y_tr_fold = y_dev[tr_idx]
         x_va_fold = x_dev[va_idx]
@@ -297,19 +361,63 @@ def run(
             for idx in k_indices:
                 fold_f_scores_by_k[k][str(dataset.probe_ids[idx])].append(float(f_scores[idx]))
 
+        # Cache standardized slices per k so StandardScaler is fitted once per (fold, k)
+        # and warm-start Elastic Net along descending alpha paths for each (k, l1_ratio).
+        scaled_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        for k in counts:
+            scaler = StandardScaler()
+            scaled_cache[k] = (
+                scaler.fit_transform(x_tr_top[:, :k]),
+                scaler.transform(x_va_top[:, :k]),
+            )
+
+        en_groups: dict[tuple[int, float], list[tuple[int, dict]]] = defaultdict(list)
+        other_configs: list[tuple[int, dict]] = []
         for cfg_idx, cfg in enumerate(configs):
-            estimator = make_estimator(cfg)
+            if cfg["model"] == "Elastic Net":
+                en_groups[(cfg["cpg_count"], cfg["l1_ratio"])].append((cfg_idx, cfg))
+            else:
+                other_configs.append((cfg_idx, cfg))
+
+        for (k, l1_ratio), group in en_groups.items():
+            x_tr_s, x_va_s = scaled_cache[k]
+            enet = ElasticNet(
+                l1_ratio=l1_ratio,
+                max_iter=50_000,
+                tol=1e-3,
+                warm_start=True,
+                random_state=SEED,
+            )
+            # Fit from largest alpha to smallest alpha for fast warm-started convergence.
+            for cfg_idx, cfg in sorted(group, key=lambda item: -float(item[1]["alpha"])):
+                enet.set_params(alpha=cfg["alpha"])
+                enet.fit(x_tr_s, y_tr_fold)
+                preds = enet.predict(x_va_s)
+                fold_mae[cfg_idx].append(float(mean_absolute_error(y_va_fold, preds)))
+                fold_rmse[cfg_idx].append(float(root_mean_squared_error(y_va_fold, preds)))
+                fold_r2[cfg_idx].append(float(r2_score(y_va_fold, preds)))
+                oof_preds[cfg_idx, va_idx] = preds
+
+        for cfg_idx, cfg in other_configs:
             k = cfg["cpg_count"]
             if k == 0:
+                estimator = make_estimator(cfg)
                 estimator.fit(x_tr_top[:, :1], y_tr_fold)
                 preds = estimator.predict(x_va_top[:, :1])
+            elif cfg["model"] == "SVR":
+                x_tr_s, x_va_s = scaled_cache[k]
+                svr = SVR(kernel="rbf", C=cfg.get("C", 100.0), epsilon=1.0, gamma="scale")
+                svr.fit(x_tr_s, y_tr_fold)
+                preds = svr.predict(x_va_s)
             else:
+                estimator = make_estimator(cfg)
                 estimator.fit(x_tr_top[:, :k], y_tr_fold)
                 preds = estimator.predict(x_va_top[:, :k])
 
             fold_mae[cfg_idx].append(float(mean_absolute_error(y_va_fold, preds)))
             fold_rmse[cfg_idx].append(float(root_mean_squared_error(y_va_fold, preds)))
             fold_r2[cfg_idx].append(float(r2_score(y_va_fold, preds)))
+            oof_preds[cfg_idx, va_idx] = preds
 
         print(f"  Fold {fold_num}/{n_splits} completed in {time.perf_counter() - fold_t0:.1f}s.", flush=True)
 
@@ -321,6 +429,7 @@ def run(
                 "cpg_count": cfg["cpg_count"],
                 "alpha": cfg["alpha"],
                 "l1_ratio": cfg["l1_ratio"],
+                "svr_c": cfg.get("C"),
                 "cv_mae_years": float(np.mean(fold_mae[cfg_idx])),
                 "cv_mae_sd_years": float(np.std(fold_mae[cfg_idx])),
                 "cv_rmse_years": float(np.mean(fold_rmse[cfg_idx])),
@@ -349,17 +458,40 @@ def run(
     stability_df.to_csv(stability_path, index=False, float_format="%.6f")
     freq_df.to_csv(freq_path, index=False, float_format="%.6f")
 
+    # Baseline plus the best configuration (lowest CV MAE) of every model family, in config order.
+    best_per_family: list[int] = [0]
+    for family in dict.fromkeys(rec["model"] for rec in records if rec["model"] != "Mean age"):
+        family_candidates = [(i, rec) for i, rec in enumerate(records) if rec["model"] == family]
+        best_idx, _ = min(family_candidates, key=lambda item: item[1]["cv_mae_years"])
+        best_per_family.append(best_idx)
+
+    # Export out-of-fold dev predictions of the best configurations (used for subgroup analyses).
+    oof_frames = []
+    dev_age_groups = assign_age_groups(y_dev)
+    for cfg_idx in best_per_family:
+        cfg = configs[cfg_idx]
+        preds = oof_preds[cfg_idx]
+        oof_frames.append(
+            pd.DataFrame(
+                {
+                    "model": cfg["model"],
+                    "cpg_count": cfg["cpg_count"],
+                    "sample_id": dev_sample_ids,
+                    "cv_fold": oof_fold,
+                    "age_years": y_dev,
+                    "predicted_age": preds,
+                    "residual_years": preds - y_dev,
+                    "abs_error_years": np.abs(preds - y_dev),
+                    "age_group": dev_age_groups.astype(str),
+                }
+            )
+        )
+    oof_path = output_dir / f"{stem}_cv_oof_predictions.csv"
+    pd.concat(oof_frames, ignore_index=True).to_csv(oof_path, index=False, float_format="%.6f")
+    print(f"Out-of-fold dev predictions saved to {oof_path}")
+
     if evaluate_test:
         # Score the baseline and the best configuration of each model family once on the untouched holdout.
-        best_per_family: list[int] = [0]
-        for family in ("Elastic Net", "Random Forest"):
-            family_candidates = [
-                (i, rec) for i, rec in enumerate(records) if rec["model"] == family
-            ]
-            if family_candidates:
-                best_idx, _ = min(family_candidates, key=lambda item: item[1]["cv_mae_years"])
-                best_per_family.append(best_idx)
-
         dev_f_scores = compute_f_regression_scores(x_dev, y_dev)
         dev_top_idx = rank_top_probes(dev_f_scores, max_k)
         x_dev_top, x_test_top = impute_train_and_eval(x_dev[:, dev_top_idx], x_test[:, dev_top_idx])
@@ -420,7 +552,7 @@ def run(
                                 "is_nonzero": bool(abs(weight) > 1e-12),
                             }
                         )
-                elif cfg["model"] == "Random Forest":
+                elif hasattr(estimator, "feature_importances_"):
                     importances = estimator.feature_importances_
                     for rank, (pid, fval, imp) in enumerate(
                         zip(chosen_probes, chosen_f, importances, strict=True), start=1
@@ -466,6 +598,7 @@ def run(
             "cpg_count",
             "alpha",
             "l1_ratio",
+            "svr_c",
             "cv_mae_years",
             "cv_mae_sd_years",
             "cv_r2",
@@ -512,17 +645,31 @@ def main() -> None:
         action="store_true",
         help="Score the selected models and baseline once on the untouched 20%% holdout set",
     )
+    parser.add_argument(
+        "--extended",
+        action="store_true",
+        help=(
+            "Extended search: CpG counts up to 5000, wider Elastic Net grid "
+            "(alpha 0.01-10, l1_ratio 0.05-0.9), plus SVR and Gradient Boosting families"
+        ),
+    )
     args = parser.parse_args()
+    feature_counts = args.feature_counts
+    if args.extended and feature_counts == DEFAULT_FEATURE_COUNTS:
+        feature_counts = EXTENDED_FEATURE_COUNTS
     try:
         run(
             args.input,
             args.output,
             jobs=args.jobs,
             evaluate_test=args.evaluate_test,
-            feature_counts=args.feature_counts,
+            feature_counts=feature_counts,
             n_splits=args.splits,
             rf_trees=args.rf_trees,
             stratify=not args.unstratified,
+            en_alphas=EXTENDED_ELASTIC_NET_ALPHAS if args.extended else ELASTIC_NET_ALPHAS,
+            en_l1_ratios=EXTENDED_ELASTIC_NET_L1_RATIOS if args.extended else ELASTIC_NET_L1_RATIOS,
+            extra_models=args.extended,
         )
     except (OSError, ValueError) as error:
         parser.error(str(error))

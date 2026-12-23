@@ -30,6 +30,15 @@ Individual steps can also be run directly:
 .venv\Scripts\python.exe annotate_cpgs.py --docs-tables-dir docs/tables
 ```
 
+Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Net grid, bootstrap CIs, and sex/ethnicity subgroup analysis; ~5 min):
+
+```powershell
+.venv\Scripts\python.exe extract_metadata.py
+.venv\Scripts\python.exe train.py data/processed/gse40279_full.npz --output outputs/extended/gse40279_extended_test.csv --evaluate-test --extended
+.venv\Scripts\python.exe plot_results.py --metrics outputs/extended/gse40279_extended_test.csv --eda-dir outputs/full_gse40279/eda --figures-dir outputs/extended/figures
+.venv\Scripts\python.exe statistical_analysis.py --results-prefix outputs/extended/gse40279_extended_test --figures-dir outputs/extended/figures
+```
+
 ## Methodology and leakage prevention
 
 - **Split:** 80% development (`n=524`) and 20% untouched held-out test (`n=132`), stratified by age quantiles (`SEED=42`).

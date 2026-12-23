@@ -1,0 +1,5 @@
+reference_model,compared_model,n_samples,mae_difference_years,diff_ci_low,diff_ci_high,pct_samples_reference_better,wilcoxon_p_value
+Elastic Net,Mean age,132,9.1387,7.6197,10.7470,87.1212,0.0000
+Elastic Net,Random Forest,132,1.4614,0.9721,1.9786,66.6667,0.0000
+Elastic Net,SVR,132,0.7837,0.3145,1.2665,64.3939,0.0005
+Elastic Net,Gradient Boosting,132,1.4157,0.9277,1.9505,65.9091,0.0000

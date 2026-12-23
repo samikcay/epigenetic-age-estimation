@@ -137,3 +137,76 @@ def test_illumina_manifest_annotation_parser(tmp_path: Path):
     assert parsed["cg16867657"]["cpg_island_relation"] == "Island"
     assert parsed["cg10501210"]["gene_symbol"] == "Intergenic"
     assert parsed["cg10501210"]["cpg_island_relation"] == "OpenSea"
+
+
+def test_extended_search_oof_and_statistics(tmp_path: Path):
+    from statistical_analysis import run_analysis
+    from train import EXTENDED_ELASTIC_NET_ALPHAS, EXTENDED_ELASTIC_NET_L1_RATIOS
+
+    ds = _make_synthetic_dataset(n_samples=80, n_probes=40)
+    data_path = tmp_path / "synthetic.npz"
+    save_dataset(data_path, ds)
+    metrics_path = tmp_path / "metrics.csv"
+    run_training(
+        data_path,
+        metrics_path,
+        jobs=1,
+        evaluate_test=True,
+        feature_counts=(5, 10),
+        n_splits=5,
+        rf_trees=20,
+        en_alphas=EXTENDED_ELASTIC_NET_ALPHAS,
+        en_l1_ratios=EXTENDED_ELASTIC_NET_L1_RATIOS,
+        extra_models=True,
+    )
+    metrics_df = pd.read_csv(metrics_path)
+    assert set(metrics_df["model"]) == {"Mean age", "Elastic Net", "Random Forest", "SVR", "Gradient Boosting"}
+    assert metrics_df["test_mae_years"].notna().sum() == 5  # baseline + best of 4 families
+
+    oof = pd.read_csv(tmp_path / "metrics_cv_oof_predictions.csv")
+    assert oof["predicted_age"].notna().all()
+    assert oof.groupby("model")["sample_id"].nunique().eq(64).all()  # every dev sample predicted once
+    assert set(oof["cv_fold"]) == {1, 2, 3, 4, 5}
+
+    meta = pd.DataFrame(
+        {
+            "sample_id": ds.sample_ids,
+            "sex": np.where(np.arange(ds.n_samples) % 2 == 0, "F", "M"),
+            "ethnicity": np.where(np.arange(ds.n_samples) % 3 == 0, "Hispanic - Mexican", "Caucasian - European"),
+        }
+    )
+    meta_path = tmp_path / "meta.csv"
+    meta.to_csv(meta_path, index=False)
+    results = run_analysis(
+        test_predictions=tmp_path / "metrics_test_predictions.csv",
+        oof_predictions=tmp_path / "metrics_cv_oof_predictions.csv",
+        metadata=meta_path,
+        output_dir=tmp_path / "stats",
+        figures_dir=tmp_path / "figures",
+        n_boot=200,
+    )
+    boot = results["bootstrap_test_metrics"]
+    assert (boot["mae_ci_low"] <= boot["mae_years"]).all() and (boot["mae_years"] <= boot["mae_ci_high"]).all()
+    assert len(results["paired_model_comparison"]) == 4
+    assert set(results["subgroup_errors"]["variable"]) == {"sex", "ethnicity"}
+    assert (tmp_path / "figures" / "06_bootstrap_test_mae_ci.png").exists()
+    assert (tmp_path / "figures" / "07_age_acceleration_by_subgroup.png").exists()
+
+
+def test_extract_metadata_from_pilot_like_header(tmp_path: Path):
+    from extract_metadata import extract_metadata
+
+    header = (
+        '!Sample_geo_accession\t"GSM2"\t"GSM1"\n'
+        '!Sample_characteristics_ch1\t"age (y): 67"\t"age (y): 30"\n'
+        '!Sample_characteristics_ch1\t"gender: F"\t"gender: M"\n'
+        '!Sample_characteristics_ch1\t"ethnicity: Caucasian - European"\t"ethnicity: Hispanic - Mexican"\n'
+        "!series_matrix_table_begin\n"
+    )
+    source = tmp_path / "mini.txt.gz"
+    with gzip.open(source, "wt", encoding="utf-8") as fh:
+        fh.write(header)
+    table = extract_metadata(source)
+    assert table["sample_id"].tolist() == ["GSM1", "GSM2"]
+    assert table["sex"].tolist() == ["M", "F"]
+    assert table["age_years"].tolist() == [30.0, 67.0]
