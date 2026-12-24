@@ -53,28 +53,48 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 
 ## Full GSE40279 results (470,043 candidate CpGs)
 
+### Baseline comparison (`k = 10..1000`)
+
 | Model | Best CpG count | Best params | Dev 5-fold CV MAE (years) | Held-out Test MAE (years) | Held-out RMSE (years) | Held-out R² |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Mean age | 0 | - | 11.89 ± 0.39 | 11.99 | 14.98 | -0.000 |
 | Random Forest | 50 | 200 trees | 4.43 ± 0.12 | 4.32 | 5.32 | 0.874 |
-| **Elastic Net** | **1000** | `alpha=1.0, l1_ratio=0.1` | **3.61 ± 0.12** | **3.27** | **4.13** | **0.924** |
+| **Elastic Net (Base)** | **1000** | `alpha=1.0, l1_ratio=0.1` | **3.61 ± 0.12** | **3.27** | **4.13** | **0.924** |
+
+### Extended model comparison (`k = 10..5000`, bootstrap 95% CIs)
+
+| Model | Best CpG count | Dev 5-fold CV MAE (years) | Held-out Test MAE (95% CI) | Held-out RMSE (years) | Held-out R² | Paired Wilcoxon vs. Elastic Net |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mean age | 0 | 11.89 ± 0.39 | 11.99 (10.55–13.65) | 14.98 | -0.000 | `p < 0.0001` |
+| Random Forest | 50 | 4.43 ± 0.12 | 4.32 (3.81–4.86) | 5.32 | 0.874 | `p < 0.0001` |
+| Gradient Boosting | 500 | 4.12 ± 0.11 | 4.27 (3.81–4.77) | 5.12 | 0.883 | `p < 0.0001` |
+| SVR | 500 | 4.08 ± 0.29 | 3.64 (3.18–4.14) | 4.60 | 0.906 | `p = 0.0005` |
+| **Elastic Net (Extended)** | **5000** | **3.32 ± 0.14** | **2.86 (2.50–3.21)** | **3.53** | **0.945** | Reference |
 
 - **Top age-correlated CpG (development set):** `cg16867657` (`ELOVL2`, Chr 6 `TSS1500`, Pearson `r = 0.855`), followed by `FHL2`, `TRIM59`, and `CCDC102B` (`358` CpGs with `|r| >= 0.5`).
-- **Hannum (2013) biological overlap:** The final Elastic Net candidate set (`k=1000`) recovers `64/69` (`92.75%`) of the CpG markers from Hannum et al. (2013), and retains `61/69` (`88.41%`) with non-zero regression weights (out of 472 active CpGs).
-- **CpG selection stability (5-fold CV):** Mean pairwise Jaccard similarity ranges from `0.65` (`k=50`) to `0.77` (`k=10`) and `0.74` (`k=1000`, with 731/1000 core CpGs selected in all 5 folds).
-- **Summary tables & overview:** [CV and held-out test metrics](docs/tables/gse40279_cv_and_test_metrics.csv), [CpG selection stability](docs/tables/gse40279_cpg_stability.csv), [age-group residual breakdown](docs/tables/gse40279_age_group_residuals.csv), [top annotated CpGs](docs/tables/gse40279_top_annotated_cpgs.csv), [Hannum 2013 overlap](docs/tables/gse40279_hannum_overlap.csv), and [Turkish project overview (team split)](docs/project-overview-tr.md).
+- **Hannum (2013) biological overlap:** At `k=1000`, Elastic Net recovers `64/69` (`92.75%`) of the published Hannum CpG markers (`61/69` non-zero). At `k=5000`, Elastic Net recovers `68/69` (`98.55%`) and retains `65/69` (`94.20%`) with non-zero weights (out of 2,506 active CpGs).
+- **CpG selection stability (5-fold CV):** Mean pairwise Jaccard similarity stays between `0.65` (`k=50`) and `0.77` (`k=10`), reaching `0.74` at `k=1000`–`2000` and `0.69` at `k=5000` (`3,363/5,000` core CpGs selected in all 5 folds).
+- **Sex & ethnicity subgroup analysis:** Across all 656 samples (out-of-fold + held-out Elastic Net), Hispanic - Mexican participants show statistically significantly lower epigenetic age acceleration (`-0.84` vs. `+0.45` years in Caucasian - European, `p = 0.0001`; same direction on the 132-sample hold-out set, `p = 0.34`). Sex differences show a slight directional trend toward higher acceleration in males (`+0.15` vs. `-0.14` years) that is not statistically significant (`p = 0.40` combined, `p = 0.95` test).
+- **Summary tables & overview:**
+  - Baseline: [CV & test metrics](docs/tables/gse40279_cv_and_test_metrics.csv), [CpG stability](docs/tables/gse40279_cpg_stability.csv), [age-group residuals](docs/tables/gse40279_age_group_residuals.csv), [top annotated CpGs](docs/tables/gse40279_top_annotated_cpgs.csv), [Hannum overlap](docs/tables/gse40279_hannum_overlap.csv)
+  - Extended: [extended metrics](docs/extended_tables/gse40279_extended_cv_and_test_metrics.csv), [bootstrap CIs](docs/extended_tables/gse40279_bootstrap_test_metrics.csv), [paired Wilcoxon tests](docs/extended_tables/gse40279_paired_model_comparison.csv), [sex/ethnicity subgroups](docs/extended_tables/gse40279_subgroup_errors.csv), [extended Hannum overlap](docs/extended_tables/gse40279_extended_hannum_overlap.csv)
+  - Team report: [Turkish project overview (team split)](docs/project-overview-tr.md)
 
 ### Key figures
 
-![Development 5-Fold CV Error vs. Number of Selected CpG Sites](docs/figures/02_mae_vs_cpg_count.png)
+![Development 5-Fold CV Error vs. Number of Selected CpG Sites](docs/extended_figures/02_mae_vs_cpg_count.png)
 
-![Held-Out Test Set: Predicted vs. Chronological Age](docs/figures/04_predicted_vs_actual_age.png)
+![Held-Out Test Set: Predicted vs. Chronological Age](docs/extended_figures/04_predicted_vs_actual_age.png)
 
-![CpG Feature Selection Stability Across 5-Fold Cross-Validation](docs/figures/03_cpg_selection_stability.png)
+![Bootstrap Test MAE Confidence Intervals](docs/extended_figures/06_bootstrap_test_mae_ci.png)
 
-![Residual Analysis Across Age Brackets](docs/figures/05_residuals_by_age_group.png)
+![CpG Feature Selection Stability Across 5-Fold Cross-Validation](docs/extended_figures/03_cpg_selection_stability.png)
 
-![Chronological Age Distribution](docs/figures/01_age_distribution.png)
+![Residual Analysis Across Age Brackets](docs/extended_figures/05_residuals_by_age_group.png)
+
+![Epigenetic Age Acceleration by Sex and Ethnicity](docs/extended_figures/07_age_acceleration_by_subgroup.png)
+
+![Chronological Age Distribution](docs/extended_figures/01_age_distribution.png)
 
 ## Repository layout
 
@@ -87,9 +107,11 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 |-- download_gse40279.py
 |-- dataset_io.py
 |-- prepare_gse40279.py
+|-- extract_metadata.py
 |-- eda.py
 |-- train.py
 |-- annotate_cpgs.py
+|-- statistical_analysis.py
 |-- plot_results.py
 |-- run_full_pipeline.py
 |-- tests/
@@ -100,7 +122,9 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
     |-- project-proposal.md
     |-- project-overview-tr.md
     |-- figures/
-    `-- tables/
+    |-- tables/
+    |-- extended_figures/
+    `-- extended_tables/
 ```
 
 ## Verification tests
