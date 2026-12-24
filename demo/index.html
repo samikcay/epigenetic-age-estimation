@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Epigenetic Age Explorer — GSE40279 Live Demo</title>
+  <style>
+    :root {
+      --bg: #f6f9fc;
+      --surface: #ffffff;
+      --surface-soft: #f0f6ff;
+      --border: #e2e8f0;
+      --border-soft: #edf2f7;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --sky: #3b82f6;
+      --sky-soft: #eff6ff;
+      --mint: #10b981;
+      --mint-soft: #ecfdf5;
+      --violet: #8b5cf6;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+      --amber-soft: #fffbeb;
+      --slate: #94a3b8;
+      --radius: 16px;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.045);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: linear-gradient(180deg, #eef5ff 0%, var(--bg) 240px);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 28px 40px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    /* Airy Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .badge-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    /* Control Bar */
+    .controls-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 960px) {
+      .controls-card, .main-grid { grid-template-columns: 1fr !important; }
+    }
+
+    .control-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    button, select, .file-btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      border-radius: 10px;
+      transition: all 0.15s ease;
+    }
+
+    .chip-btn {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: #334155;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .chip-btn:hover {
+      background: var(--sky-soft);
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+
+    .chip-btn.active {
+      background: var(--sky-soft);
+      border-color: var(--sky);
+      color: #1d4ed8;
+    }
+
+    .select-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select {
+      flex: 1;
+      min-width: 200px;
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      outline: none;
+    }
+
+    .subtle-btn {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: #475569;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .subtle-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Segmented CpG Panel Selector */
+    .k-pills {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 12px;
+    }
+
+    .k-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 4px;
+      border-radius: 9px;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+
+    .k-btn:hover { color: #0f172a; }
+
+    .k-btn.active {
+      background: var(--surface);
+      color: var(--sky);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .k-caption {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* Main Two-Column Content */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 22px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #f5f9ff 0%, #ffffff 65%);
+      border-color: #dbeafe;
+      margin-bottom: 20px;
+    }
+
+    .sample-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-soft);
+      border-radius: 13px;
+      padding: 14px 16px;
+    }
+
+    .metric-box.primary {
+      background: var(--sky-soft);
+      border-color: #bfdbfe;
+    }
+
+    .metric-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .metric-box.primary .metric-value {
+      color: #1d4ed8;
+    }
+
+    .metric-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .delta-banner {
+      margin-top: 14px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      background: var(--mint-soft);
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .delta-banner.visible { display: flex; }
+
+    /* Model Comparison Bars */
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+    }
+
+    .card-header h2 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .card-header span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .model-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .model-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .model-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+
+    .model-name {
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .model-stats {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .pred-num {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #0f172a;
+    }
+
+    .err-tag {
+      font-size: 0.77rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+      min-width: 66px;
+      text-align: center;
+    }
+
+    .bar-track {
+      position: relative;
+      height: 11px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.22s ease;
+    }
+
+    .actual-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 2px;
+      background: #0f172a;
+      border-radius: 2px;
+      z-index: 2;
+    }
+
+    /* Right Column: Gene Sliders */
+    .gene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .gene-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #fafcff;
+      border: 1px solid var(--border-soft);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .gene-item.modified {
+      background: #f0f9ff;
+      border-color: #93c5fd;
+    }
+
+    .gene-item.inactive {
+      opacity: 0.52;
+    }
+
+    .gene-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .gene-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #0f172a;
+    }
+
+    .gene-probe {
+      font-weight: 500;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-left: 6px;
+    }
+
+    .trend-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .trend-up {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .trend-down {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--sky);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 1px 5px rgba(37, 99, 235, 0.4);
+      cursor: pointer;
+    }
+
+    .beta-readout {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.88rem;
+      min-width: 44px;
+      text-align: right;
+      color: #0f172a;
+    }
+
+    .gene-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .reset-btn {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+
+    .reset-btn.visible { display: inline-block; }
+
+    .status-toast {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: #dc2626;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Epigenetic Age Explorer</h1>
+        <p>Interactive DNA Methylation Age Prediction on Held-Out Test Profiles (GSE40279)</p>
+      </div>
+      <div class="badge-pill">Leakage-Free Models • 132 Unseen Test Adults</div>
+    </header>
+
+    <!-- Top Controls -->
+    <section class="controls-card">
+      <div>
+        <div class="control-label">
+          <span>1. Choose Unseen Test Individual or Upload DNA CSV</span>
+          <span id="csvStatus" style="color:#2563eb;text-transform:none;font-weight:600;"></span>
+        </div>
+        <div class="preset-row" id="presetButtons"></div>
+        <div class="select-row">
+          <select id="sampleSelect"></select>
+          <button class="subtle-btn" id="randomBtn" type="button">Random</button>
+          <label class="subtle-btn file-btn" style="cursor:pointer;">
+            Upload CSV
+            <input type="file" id="csvInput" accept=".csv" style="display:none;" />
+          </label>
+          <a class="subtle-btn" id="exportBtn" href="#" download>Export CSV</a>
+        </div>
+        <div class="status-toast" id="errorBox"></div>
+      </div>
+
+      <div>
+        <div class="control-label">
+          <span>2. Selected CpG Panel Size (k)</span>
+          <span style="text-transform:none;font-weight:500;">Instant pre-trained switch</span>
+        </div>
+        <div class="k-pills" id="kButtons"></div>
+        <div class="k-caption" id="kCaption"></div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <div class="main-grid">
+      <!-- Left: Predictions -->
+      <div>
+        <div class="card hero-card">
+          <div class="sample-meta">
+            <span id="sampleTitle">Sample —</span>
+            <span id="sampleDemographics">—</span>
+          </div>
+          <div class="hero-metrics">
+            <div class="metric-box">
+              <div class="metric-title">Chronological Age</div>
+              <div class="metric-value" id="actualAgeVal">—</div>
+              <div class="metric-sub">Recorded calendar age</div>
+            </div>
+            <div class="metric-box primary">
+              <div class="metric-title">Predicted DNA Age</div>
+              <div class="metric-value" id="predAgeVal">—</div>
+              <div class="metric-sub" id="predModelSub">Elastic Net</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-title">Age Difference</div>
+              <div class="metric-value" id="diffAgeVal">—</div>
+              <div class="metric-sub" id="diffAgeSub">Predicted − Actual</div>
+            </div>
+          </div>
+
+          <div class="delta-banner" id="sliderBanner">
+            <span id="sliderDeltaText">Gene slider simulation active</span>
+            <button class="subtle-btn" id="bannerResetBtn" type="button" style="padding:4px 10px;font-size:0.78rem;">Reset DNA</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>All Models Compared on This Profile</h2>
+            <span>Vertical dark tick = Chronological age (0–105 y scale)</span>
+          </div>
+          <div class="model-list" id="modelList"></div>
+        </div>
+      </div>
+
+      <!-- Right: Interactive Gene Sliders -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Key Aging Genes (Interactive Methylation)</h2>
+            <span style="display:block;margin-top:2px;">Drag any slider (0.00–1.00) — tip: try <b>k = 10 or 50</b> for strong single-gene shifts, vs. <b>5K</b> where 2,500+ markers buffer noise</span>
+          </div>
+          <button class="reset-btn" id="resetSlidersBtn" type="button">Reset</button>
+        </div>
+        <div class="gene-list" id="geneList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODEL_COLORS = {
+      "Elastic Net": "#3b82f6",
+      "SVR": "#8b5cf6",
+      "Gradient Boosting": "#f43f5e",
+      "Random Forest": "#10b981",
+      "Mean age": "#94a3b8"
+    };
+
+    const state = {
+      init: null,
+      k: 5000,
+      sampleId: null,
+      customCsv: null,
+      overrides: {},
+      debounceTimer: null
+    };
+
+    async function boot() {
+      const res = await fetch("/api/init");
+      const data = await res.json();
+      state.init = data;
+      state.k = data.default_k;
+      state.sampleId = data.presets[1]?.sample_id || data.samples[0].sample_id;
+
+      renderPresets();
+      renderSampleDropdown();
+      renderKButtons();
+      bindActions();
+      await runPredict();
+    }
+
+    function renderPresets() {
+      const wrap = document.getElementById("presetButtons");
+      wrap.innerHTML = "";
+      state.init.presets.forEach(p => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip-btn";
+        btn.dataset.sid = p.sample_id;
+        btn.textContent = `${p.label} (${Math.round(p.age_years)}y)`;
+        btn.onclick = () => selectSample(p.sample_id);
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderSampleDropdown() {
+      const sel = document.getElementById("sampleSelect");
+      sel.innerHTML = "";
+      const sorted = [...state.init.samples].sort((a, b) => a.age_years - b.age_years);
+      sorted.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.sample_id;
+        opt.textContent = `${s.sample_id}  —  Age ${s.age_years.toFixed(0)}y (${s.sex}, ${s.ethnicity.split(" - ")[0]})`;
+        sel.appendChild(opt);
+      });
+      sel.value = state.sampleId;
+      sel.onchange = () => selectSample(sel.value);
+    }
+
+    function renderKButtons() {
+      const wrap = document.getElementById("kButtons");
+      wrap.innerHTML = "";
+      state.init.panel_sizes.forEach(k => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "k-btn" + (k === state.k ? " active" : "");
+        btn.textContent = k >= 1000 ? `${k / 1000}K` : String(k);
+        btn.onclick = () => {
+          state.k = k;
+          document.querySelectorAll(".k-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          runPredict();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function bindActions() {
+      document.getElementById("randomBtn").onclick = () => {
+        const list = state.init.samples;
+        const pick = list[Math.floor(Math.random() * list.length)];
+        selectSample(pick.sample_id);
+      };
+
+      const resetAll = () => {
+        state.overrides = {};
+        runPredict();
+      };
+      document.getElementById("resetSlidersBtn").onclick = resetAll;
+      document.getElementById("bannerResetBtn").onclick = resetAll;
+
+      document.getElementById("csvInput").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const text = await file.text();
+        state.customCsv = text;
+        state.overrides = {};
+        document.getElementById("csvStatus").textContent = `Loaded: ${file.name}`;
+        document.querySelectorAll(".chip-btn").forEach(b => b.classList.remove("active"));
+        await runPredict();
+        e.target.value = "";
+      };
+    }
+
+    function selectSample(sid) {
+      state.sampleId = sid;
+      state.customCsv = null;
+      state.overrides = {};
+      document.getElementById("csvStatus").textContent = "";
+      document.getElementById("sampleSelect").value = sid;
+      runPredict();
+    }
+
+    async function runPredict(rebuildSliders = true) {
+      const errBox = document.getElementById("errorBox");
+      errBox.style.display = "none";
+
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          k: state.k,
+          sample_id: state.sampleId,
+          custom_csv: state.customCsv,
+          overrides: state.overrides
+        })
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        errBox.textContent = out.error || "Prediction failed.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      updateControlsUI(out);
+      updateHeroAndModels(out);
+      if (rebuildSliders) {
+        renderSliders(out.biomarkers);
+      } else {
+        syncSliderLabels(out.biomarkers);
+      }
+    }
+
+    function updateControlsUI(out) {
+      document.querySelectorAll(".chip-btn").forEach(b => {
+        b.classList.toggle("active", !state.customCsv && b.dataset.sid === state.sampleId);
+      });
+      const expBtn = document.getElementById("exportBtn");
+      if (!state.customCsv && state.sampleId) {
+        expBtn.href = `/api/export/${state.sampleId}`;
+        expBtn.style.display = "inline-flex";
+      } else {
+        expBtn.style.display = "none";
+      }
+
+      const enMetric = out.predictions.find(p => p.model === "Elastic Net");
+      document.getElementById("kCaption").textContent =
+        `${out.k.toLocaleString()} of 470,043 CpGs used (${out.reduction_pct}% reduction)  •  Elastic Net overall test MAE: ${enMetric.overall_test_mae.toFixed(2)} y (R² = ${enMetric.overall_test_r2.toFixed(2)})`;
+    }
+
+    function updateHeroAndModels(out) {
+      const s = out.sample;
+      document.getElementById("sampleTitle").textContent = `Profile: ${s.sample_id}`;
+      document.getElementById("sampleDemographics").textContent = `${s.sex}  •  ${s.ethnicity}`;
+
+      const en = out.predictions.find(p => p.model === "Elastic Net");
+      document.getElementById("actualAgeVal").textContent =
+        s.age_years !== null ? `${s.age_years.toFixed(1)} y` : "Unknown";
+      document.getElementById("predAgeVal").textContent = `${en.predicted_age.toFixed(1)} y`;
+      document.getElementById("predModelSub").textContent = `Elastic Net (k = ${out.k.toLocaleString()})`;
+
+      if (s.age_years !== null) {
+        const diff = en.error_years;
+        const sign = diff >= 0 ? "+" : "";
+        document.getElementById("diffAgeVal").textContent = `${sign}${diff.toFixed(1)} y`;
+        document.getElementById("diffAgeSub").textContent =
+          Math.abs(diff) <= 3.0 ? "Close match to calendar age" :
+          (diff > 0 ? "Higher epigenetic age" : "Younger epigenetic profile");
+      } else {
+        document.getElementById("diffAgeVal").textContent = "—";
+        document.getElementById("diffAgeSub").textContent = "No calendar age in CSV";
+      }
+
+      const banner = document.getElementById("sliderBanner");
+      const resetBtn = document.getElementById("resetSlidersBtn");
+      banner.classList.toggle("visible", out.has_overrides);
+      resetBtn.classList.toggle("visible", out.has_overrides);
+      if (out.has_overrides) {
+        const d = en.slider_delta;
+        const sgn = d >= 0 ? "+" : "";
+        document.getElementById("sliderDeltaText").textContent =
+          `Simulated gene shift changed Elastic Net prediction by ${sgn}${d.toFixed(2)} years (from ${en.base_predicted_age.toFixed(1)} y)`;
+      }
+
+      const list = document.getElementById("modelList");
+      list.innerHTML = "";
+      const scaleMax = 105.0;
+      out.predictions.forEach(p => {
+        const color = MODEL_COLORS[p.model] || "#64748b";
+        const pct = Math.min(100, Math.max(2, (p.predicted_age / scaleMax) * 100));
+        const errHtml = p.error_years !== null
+          ? `<span class="err-tag">${p.error_years >= 0 ? "+" : ""}${p.error_years.toFixed(1)} y</span>`
+          : `<span class="err-tag">MAE ${p.overall_test_mae.toFixed(1)}y</span>`;
+
+        const markerHtml = s.age_years !== null
+          ? `<div class="actual-marker" style="left:${Math.min(100, (s.age_years / scaleMax) * 100)}%;" title="Actual age: ${s.age_years}y"></div>`
+          : "";
+
+        const row = document.createElement("div");
+        row.className = "model-row";
+        row.innerHTML = `
+          <div class="model-top">
+            <span class="model-name">
+              <span class="dot" style="background:${color};"></span>
+              ${p.model}
+            </span>
+            <div class="model-stats">
+              <span class="pred-num">${p.predicted_age.toFixed(1)} y</span>
+              ${errHtml}
+            </div>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct}%;background:${color};"></div>
+            ${markerHtml}
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderSliders(biomarkers) {
+      const wrap = document.getElementById("geneList");
+      wrap.innerHTML = "";
+      biomarkers.forEach(bm => {
+        const isUp = bm.pearson_r >= 0;
+        const div = document.createElement("div");
+        div.className = "gene-item" + (bm.is_modified ? " modified" : "") + (!bm.in_active_panel ? " inactive" : "");
+        div.id = `gene-card-${bm.probe_id}`;
+
+        const trendText = isUp
+          ? `↑ Increases with age (r = +${bm.pearson_r.toFixed(2)})`
+          : `↓ Decreases with age (r = ${bm.pearson_r.toFixed(2)})`;
+
+        div.innerHTML = `
+          <div class="gene-top">
+            <div>
+              <span class="gene-title">${bm.gene}</span>
+              <span class="gene-probe">${bm.probe_id} • Rank #${bm.rank}</span>
+            </div>
+            <span class="trend-pill ${isUp ? "trend-up" : "trend-down"}">${trendText}</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" min="0" max="1" step="0.01" value="${bm.current_beta.toFixed(2)}"
+              id="slider-${bm.probe_id}" ${!bm.in_active_panel ? "disabled" : ""} />
+            <span class="beta-readout" id="val-${bm.probe_id}">${bm.current_beta.toFixed(2)}</span>
+          </div>
+          <div class="gene-meta">
+            <span>${bm.region}${!bm.in_active_panel ? " (outside current k panel)" : ""}</span>
+            <span>Actual: ${bm.actual_beta.toFixed(2)}  •  Cohort avg: ${bm.dev_mean.toFixed(2)}</span>
+          </div>
+        `;
+        wrap.appendChild(div);
+
+        const input = div.querySelector("input");
+        input.oninput = () => {
+          const v = parseFloat(input.value);
+          document.getElementById(`val-${bm.probe_id}`).textContent = v.toFixed(2);
+          state.overrides[bm.probe_id] = v;
+          clearTimeout(state.debounceTimer);
+          state.debounceTimer = setTimeout(() => runPredict(false), 35);
+        };
+      });
+    }
+
+    function syncSliderLabels(biomarkers) {
+      biomarkers.forEach(bm => {
+        const card = document.getElementById(`gene-card-${bm.probe_id}`);
+        if (card) card.classList.toggle("modified", bm.is_modified);
+      });
+    }
+
+    boot();
+  </script>
+</body>
+</html>

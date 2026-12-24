@@ -39,20 +39,28 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 .venv\Scripts\python.exe statistical_analysis.py --results-prefix outputs/extended/gse40279_extended_test --figures-dir outputs/extended/figures
 ```
 
-## Live interactive demo
+## Live interactive demos
 
-Export the trained model bundle once (~1 min, strictly fitted on the 524-sample development split) and start the local web interface:
+Two zero-dependency local web demos (built on Python's standard `http.server`, using models fitted strictly on the 524-sample development split) are included:
+
+### 1. DNA Age Clock (Simplified presentation demo, `http://127.0.0.1:8050`)
 
 ```powershell
 .venv\Scripts\python.exe export_demo_bundle.py
 .venv\Scripts\python.exe demo_app.py
 ```
 
-The demo opens at `http://127.0.0.1:8050` with three interactive views:
-- **Held-Out Prediction:** Pick any of the 132 locked test individuals (or drop a 1-row CpG CSV from `outputs/demo_bundle/sample_uploads/`) to inspect predictions across all 5 models, epigenetic age acceleration, and exact per-CpG year contributions (*ELOVL2*, *FHL2*, *TRIM59*, etc.).
-- **Methylation Simulator:** Adjust individual aging biomarker beta values (or a coordinated aging shift) in real time and observe live clock responses across all 5 models.
-- **Benchmarks & Figures:** Review bootstrap 95% CIs, paired Wilcoxon p-values, and all 7 evaluation plots.
+- **1. Try a Real Person:** Pick any of the 132 locked test individuals (or drop a 1-row CpG CSV from `outputs/demo_bundle/sample_uploads/`) to compare Real Age vs. DNA Predicted Age on a visual timeline, inspect the Top 5 DNA Clues (*ELOVL2*, *FHL2*, *TRIM59*, etc.), and compare all 4 core models.
+- **2. DNA Age Slider:** Move a single coordinated aging slider or 4 key aging gene sliders to watch predicted DNA age respond in real time.
+- **3. Model Results:** Review the summary accuracy table and all 7 evaluation plots.
 
+### 2. Epigenetic Age Explorer (Multi-`k` panel explorer, `http://127.0.0.1:8765`)
+
+See [demo notes (TR)](demo/README.md) for presentation usage and instant `k ∈ {10, 50, 100, 500, 1000, 5000}` switching:
+
+```powershell
+.venv\Scripts\python.exe demo\app.py --open-browser
+```
 ## Methodology and leakage prevention
 
 - **Split:** 80% development (`n=524`) and 20% untouched held-out test (`n=132`), stratified by age quantiles (`SEED=42`).
@@ -134,6 +142,12 @@ The demo opens at `http://127.0.0.1:8050` with three interactive views:
 |   |-- index.html
 |   |-- styles.css
 |   `-- app.js
+|-- demo/
+|   |-- README.md
+|   |-- app.py
+|   |-- build_demo_bundle.py
+|   `-- index.html
+|-- Epigenetic_Age_Estimation_Presentation.pptx
 |-- tests/
 |   `-- test_pipeline.py
 |-- data/
