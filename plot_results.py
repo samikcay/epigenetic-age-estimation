@@ -224,28 +224,35 @@ def plot_residuals_by_age_group(predictions_csv: Path, age_residuals_csv: Path, 
     # Side-by-side MAE by age group for every evaluated model family.
     x = np.arange(len(groups_present))
     width = 0.8 / len(models)
+    max_mae = 0.0
+    label_fs = 7.5 if len(models) > 2 else 8.5
     for i, model_name in enumerate(models):
         sub = age_res.loc[age_res["model"] == model_name].set_index("age_group")
         maes = [float(sub.loc[g, "mae_years"]) if g in sub.index else np.nan for g in groups_present]
+        finite_maes = [v for v in maes if np.isfinite(v)]
+        if finite_maes:
+            max_mae = max(max_mae, max(finite_maes))
         offset = (i - (len(models) - 1) / 2) * width
         bars = ax2.bar(x + offset, maes, width=width, color=PALETTE[model_name], alpha=0.85, label=model_name)
         for bar, val in zip(bars, maes):
             if np.isfinite(val):
                 ax2.text(
                     bar.get_x() + bar.get_width() / 2,
-                    val + 0.15,
+                    val + 0.12,
                     f"{val:.2f}",
                     ha="center",
                     va="bottom",
-                    fontsize=8.5,
+                    fontsize=label_fs,
                 )
 
     ax2.set_xticks(x)
     ax2.set_xticklabels(groups_present)
+    if max_mae > 0:
+        ax2.set_ylim(0, max_mae * (1.32 if len(models) > 2 else 1.18))
     ax2.set_title("Held-Out MAE by Age Group", fontsize=11, fontweight="bold")
     ax2.set_xlabel("Chronological age group (years)")
     ax2.set_ylabel("Mean Absolute Error (years)")
-    ax2.legend(frameon=False)
+    ax2.legend(frameon=False, loc="upper center", ncol=2 if len(models) > 2 else 1, fontsize=8.5)
     _style_axes(ax2)
 
     fig.suptitle("Residual Analysis Across Age Brackets (Held-Out Test Set)", fontsize=12.5, fontweight="bold")
