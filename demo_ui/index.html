@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Epigenetic Age Estimation — Live Demo (GSE40279)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>Epigenetic Age Estimation</h1>
+        <p class="brand-sub">Whole-blood DNA methylation clock on NCBI GEO GSE40279 (656 adults, 470,043 CpGs)</p>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Demo views">
+        <button class="tab active" data-tab="predict" role="tab" aria-selected="true">Held-Out Prediction</button>
+        <button class="tab" data-tab="simulate" role="tab" aria-selected="false">Methylation Simulator</button>
+        <button class="tab" data-tab="benchmarks" role="tab" aria-selected="false">Benchmarks &amp; Figures</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: HELD-OUT SAMPLE PREDICTION -->
+    <section id="tab-predict" class="tab-panel active">
+      <div class="workbench-grid">
+        <aside class="control-rail">
+          <div class="rail-section">
+            <h2>Select Held-Out Donor</h2>
+            <p class="muted">Choose any of the 132 locked test individuals unseen during training and cross-validation.</p>
+            <label class="field-label" for="sample-select">Donor accession (sorted by chronological age)</label>
+            <select id="sample-select" class="select-input"></select>
+            <div class="button-row">
+              <button id="btn-random-sample" class="btn btn-primary" type="button">Random test donor</button>
+              <button id="btn-send-to-sim" class="btn btn-secondary" type="button">Open in simulator</button>
+            </div>
+          </div>
+
+          <div class="rail-section">
+            <h3>Showcase cases</h3>
+            <div id="spotlight-list" class="spotlight-list"></div>
+          </div>
+
+          <div class="rail-section">
+            <h3>Upload custom sample CSV</h3>
+            <p class="muted small">Drop a 1-row CSV containing <code>cgXXXXXXXX</code> beta columns (optional <code>sample_id</code>, <code>age_years</code>).</p>
+            <label class="upload-box" id="upload-dropzone">
+              <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+              <span class="upload-title">Choose CSV file or drop here</span>
+              <span class="upload-hint" id="upload-status">Missing clock CpGs are median-imputed from training set</span>
+            </label>
+          </div>
+
+          <div class="rail-section donor-meta-section">
+            <h3>Donor metadata</h3>
+            <dl class="meta-list" id="donor-meta"></dl>
+          </div>
+        </aside>
+
+        <div class="stage">
+          <div class="hero-readout">
+            <div class="metric-block primary-metric">
+              <span class="metric-label">Predicted Epigenetic Age (Elastic Net, 5,000 CpGs)</span>
+              <div class="metric-value-row">
+                <span id="pred-age-value" class="metric-big">--</span>
+                <span class="metric-unit">years</span>
+              </div>
+              <span class="metric-note" id="pred-base-note">Cohort intercept: 64.0 y</span>
+            </div>
+            <div class="metric-block">
+              <span class="metric-label">Chronological Age</span>
+              <div class="metric-value-row">
+                <span id="actual-age-value" class="metric-big secondary-num">--</span>
+                <span class="metric-unit">years</span>
+              </div>
+              <span class="metric-note" id="actual-group-note">Age bracket: --</span>
+            </div>
+            <div class="metric-block">
+              <span class="metric-label">Epigenetic Age Acceleration</span>
+              <div class="metric-value-row">
+                <span id="accel-value" class="metric-big accel-neutral">--</span>
+                <span class="metric-unit">years</span>
+              </div>
+              <span class="metric-note" id="accel-note">Predicted minus chronological</span>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="panel-head">
+              <h2>Model comparison on this donor</h2>
+              <span class="panel-sub">All 5 models trained exclusively on the 524-sample development split</span>
+            </div>
+            <div id="model-ruler" class="model-ruler"></div>
+          </div>
+
+          <div class="panel-block">
+            <div class="panel-head">
+              <h2>Top 12 CpG biomarker contributions</h2>
+              <span class="panel-sub">Exact additive year shift from the 64.0 y cohort baseline (blue/orange: shifts age older; teal: shifts age younger)</span>
+            </div>
+            <div id="contrib-chart" class="contrib-chart"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WHAT-IF METHYLATION SIMULATOR -->
+    <section id="tab-simulate" class="tab-panel">
+      <div class="sim-layout">
+        <div class="sim-controls-col">
+          <div class="panel-head">
+            <h2>Epigenetic Biomarker Simulator</h2>
+            <span class="panel-sub">Adjust methylation beta values (0 = unmethylated, 1 = fully methylated) to inspect real-time clock response</span>
+          </div>
+
+          <div class="sim-toolbar">
+            <div class="sim-base-box">
+              <span class="field-label">Starting methylome</span>
+              <select id="sim-base-select" class="select-input"></select>
+            </div>
+            <div class="sim-preset-btns">
+              <button class="btn btn-secondary" id="btn-sim-younger" type="button">Shift younger (-15%)</button>
+              <button class="btn btn-secondary" id="btn-sim-older" type="button">Shift older (+15%)</button>
+              <button class="btn btn-primary" id="btn-sim-reset" type="button">Reset sliders</button>
+            </div>
+          </div>
+
+          <div class="global-shift-box">
+            <div class="slider-header">
+              <div>
+                <strong>Coordinated aging shift (top 500 age-linked CpGs)</strong>
+                <span class="muted small">Moves positively correlated markers up and negatively correlated markers down together</span>
+              </div>
+              <span class="mono-val" id="global-shift-readout">0.0%</span>
+            </div>
+            <input type="range" id="global-shift-slider" min="-0.25" max="0.25" step="0.01" value="0" />
+          </div>
+
+          <h3 class="sub-heading">Individual key aging biomarkers (top distinct genes)</h3>
+          <div id="sim-sliders" class="sim-sliders-grid"></div>
+        </div>
+
+        <div class="sim-results-col">
+          <div class="sim-readout-panel">
+            <span class="metric-label">Simulated Epigenetic Age (Elastic Net)</span>
+            <div class="metric-value-row">
+              <span id="sim-pred-age" class="metric-big">--</span>
+              <span class="metric-unit">years</span>
+            </div>
+            <div class="sim-delta-row">
+              <span>Baseline: <strong id="sim-base-age">--</strong></span>
+              <span id="sim-delta-badge" class="delta-pill">0.00 y</span>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <h3>Live response across all 5 models</h3>
+            <div id="sim-model-bars" class="sim-model-bars"></div>
+          </div>
+
+          <div class="panel-block">
+            <h3>Largest biomarker drivers after edit</h3>
+            <div id="sim-contrib-chart" class="contrib-chart compact"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BENCHMARKS & FIGURES -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="bench-stack">
+        <div class="panel-block">
+          <div class="panel-head">
+            <h2>Held-out test set benchmark (n = 132, 95% bootstrap CIs)</h2>
+            <span class="panel-sub">Paired Wilcoxon tests confirm Elastic Net (5,000 CpGs) outperforms every competing model (p &le; 0.0005)</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="benchmark-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">CpGs</th>
+                  <th class="num">Test MAE (95% CI)</th>
+                  <th class="num">Test RMSE (95% CI)</th>
+                  <th class="num">Test R² (95% CI)</th>
+                  <th class="num">Wilcoxon vs. Elastic Net</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="panel-head">
+            <h2>Project evaluation figures</h2>
+            <div id="figure-pills" class="figure-pills"></div>
+          </div>
+          <div class="figure-stage">
+            <h3 id="figure-caption"></h3>
+            <img id="figure-img" alt="Selected evaluation figure" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

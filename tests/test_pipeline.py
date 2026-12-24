@@ -210,3 +210,42 @@ def test_extract_metadata_from_pilot_like_header(tmp_path: Path):
     assert table["sample_id"].tolist() == ["GSM1", "GSM2"]
     assert table["sex"].tolist() == ["M", "F"]
     assert table["age_years"].tolist() == [30.0, 67.0]
+
+
+def test_demo_bundle_export_and_engine(tmp_path: Path):
+    from demo_app import DemoEngine
+    from export_demo_bundle import export_bundle
+
+    ds = _make_synthetic_dataset(n_samples=80, n_probes=60)
+    data_path = tmp_path / "synthetic.npz"
+    save_dataset(data_path, ds)
+    bundle_path = tmp_path / "demo_bundle.joblib"
+    uploads_dir = tmp_path / "uploads"
+
+    export_bundle(
+        dataset_path=data_path,
+        raw_matrix_gz=tmp_path / "missing_raw.gz",
+        manifest_gz=tmp_path / "missing_manifest.gz",
+        hannum_csv=tmp_path / "missing_hannum.csv",
+        bundle_path=bundle_path,
+        sample_uploads_dir=uploads_dir,
+    )
+    assert bundle_path.exists()
+    sample_csvs = list(uploads_dir.glob("*.csv"))
+    assert len(sample_csvs) == 3
+
+    engine = DemoEngine(bundle_path)
+    init = engine.get_init_payload()
+    assert len(init["samples"]) == 16  # 20% hold-out of 80 samples
+
+    first_id = init["samples"][0]["sample_id"]
+    pred = engine.predict_heldout_sample(first_id)
+    assert len(pred["models"]) == 5
+    assert len(pred["top_contributors"]) > 0
+
+    sim = engine.simulate_profile(base_sample_id=first_id, global_shift=0.15)
+    assert sim["delta_years"] != 0.0
+
+    uploaded = engine.predict_uploaded_csv(sample_csvs[0].read_text(encoding="utf-8"), filename=sample_csvs[0].name)
+    assert uploaded["source"] == "uploaded_csv"
+    assert uploaded["sample"]["matched_cpgs"] == 60

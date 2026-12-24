@@ -39,6 +39,20 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 .venv\Scripts\python.exe statistical_analysis.py --results-prefix outputs/extended/gse40279_extended_test --figures-dir outputs/extended/figures
 ```
 
+## Live interactive demo
+
+Export the trained model bundle once (~1 min, strictly fitted on the 524-sample development split) and start the local web interface:
+
+```powershell
+.venv\Scripts\python.exe export_demo_bundle.py
+.venv\Scripts\python.exe demo_app.py
+```
+
+The demo opens at `http://127.0.0.1:8050` with three interactive views:
+- **Held-Out Prediction:** Pick any of the 132 locked test individuals (or drop a 1-row CpG CSV from `outputs/demo_bundle/sample_uploads/`) to inspect predictions across all 5 models, epigenetic age acceleration, and exact per-CpG year contributions (*ELOVL2*, *FHL2*, *TRIM59*, etc.).
+- **Methylation Simulator:** Adjust individual aging biomarker beta values (or a coordinated aging shift) in real time and observe live clock responses across all 5 models.
+- **Benchmarks & Figures:** Review bootstrap 95% CIs, paired Wilcoxon p-values, and all 7 evaluation plots.
+
 ## Methodology and leakage prevention
 
 - **Split:** 80% development (`n=524`) and 20% untouched held-out test (`n=132`), stratified by age quantiles (`SEED=42`).
@@ -114,6 +128,12 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 |-- statistical_analysis.py
 |-- plot_results.py
 |-- run_full_pipeline.py
+|-- export_demo_bundle.py
+|-- demo_app.py
+|-- demo_ui/
+|   |-- index.html
+|   |-- styles.css
+|   `-- app.js
 |-- tests/
 |   `-- test_pipeline.py
 |-- data/
