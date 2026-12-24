@@ -39,6 +39,12 @@ Optional extended model comparison (`SVR`, `Gradient Boosting`, wider Elastic Ne
 .venv\Scripts\python.exe statistical_analysis.py --results-prefix outputs/extended/gse40279_extended_test --figures-dir outputs/extended/figures
 ```
 
+Interactive browser demo (**Epigenetic Age Explorer** — see [demo notes (TR)](demo/README.md) for presentation usage):
+
+```powershell
+.venv\Scripts\python.exe demo\app.py --open-browser
+```
+
 ## Methodology and leakage prevention
 
 - **Split:** 80% development (`n=524`) and 20% untouched held-out test (`n=132`), stratified by age quantiles (`SEED=42`).
